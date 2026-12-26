@@ -1,0 +1,28 @@
+
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <style
+        name="Theme.ARGAI"
+        parent="Theme.AppCompat.DayNight.NoActionBar">
+
+        <!-- COLORES PRINCIPALES -->
+        <item name="colorPrimary">@color/arg_blue</item>
+        <item name="colorPrimaryDark">@color/arg_black</item>
+        <item name="colorAccent">@color/arg_cyan</item>
+
+        <!-- BARRAS DEL SISTEMA -->
+        <item name="android:statusBarColor">@color/arg_black</item>
+        <item name="android:navigationBarColor">@color/arg_black</item>
+
+        <!-- VENTANA -->
+        <item name="android:windowBackground">@color/arg_dark</item>
+        <item name="android:windowActionModeOverlay">true</item>
+
+        <!-- INTERFAZ -->
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowLightStatusBar">false</item>
+
+    </style>
+
+</resources>

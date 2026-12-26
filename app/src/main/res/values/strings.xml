@@ -1,0 +1,7 @@
+
+<resources>
+    <string name="app_name">ARG AI</string> 
+    <string name="accessibility_description">
+    ARG AI utiliza el servicio de accesibilidad para ayudarte a interactuar con elementos de la pantalla cuando lo autorizás.
+</string>
+</resources>
