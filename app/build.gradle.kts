@@ -64,6 +64,10 @@ dependencies {
     // CONEXIONES HTTP PARA LAS IA
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
+    implementation("org.eclipse.jgit:org.eclipse.jgit:6.10.0.202406032230-r")
+    
+implementation("org.slf4j:slf4j-nop:2.0.13")
+
     // TESTS
     testImplementation("junit:junit:4.13.2")
 
