@@ -32,6 +32,10 @@
 
         </activity>
 
+        <activity
+            android:name=".ProjectManagerActivity"
+            android:exported="false" />
+
         <!-- Servicio de accesibilidad -->
         <service
             android:name=".accessibility.ARGAccessibilityService"

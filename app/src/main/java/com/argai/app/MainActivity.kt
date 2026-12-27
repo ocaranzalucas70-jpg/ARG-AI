@@ -2,35 +2,38 @@
 package com.argai.app
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
-import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.*
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var chatContainer: LinearLayout
+    private lateinit var mainLayout: LinearLayout
+    private lateinit var chatLayout: LinearLayout
+    private lateinit var chatScroll: ScrollView
     private lateinit var messageInput: EditText
+    private lateinit var sendButton: Button
+    private lateinit var micButton: Button
     private lateinit var providerSpinner: Spinner
-    private lateinit var themeButton: TextView
-    private lateinit var sendButton: TextView
-    private lateinit var micButton: TextView
     private lateinit var statusText: TextView
+    private lateinit var themeButton: Button
 
     private var voiceManager: VoiceManager? = null
-    private var isDark = true
-    private var isSending = false
     private var isListening = false
+    private var isSending = false
+
+    private val audioPermissionRequest = 1001
 
     private val providers = listOf(
         "OpenAI",
@@ -40,64 +43,58 @@ class MainActivity : AppCompatActivity() {
         "Mistral"
     )
 
-    private val backgroundColor: Int
-        get() = if (isDark) Color.rgb(8, 13, 22)
-        else Color.rgb(245, 247, 250)
-
-    private val surfaceColor: Int
-        get() = if (isDark) Color.rgb(16, 24, 39)
-        else Color.WHITE
-
-    private val textColor: Int
-        get() = if (isDark) Color.WHITE
-        else Color.rgb(25, 35, 50)
-
-    private val secondaryColor: Int
-        get() = if (isDark) Color.rgb(145, 158, 180)
-        else Color.rgb(100, 110, 125)
-
-    // PERMISO DEL MICRÓFONO
-
-    private val microphonePermission =
-        registerForActivityResult(
-            ActivityResultContracts.RequestPermission()
-        ) { granted ->
-
-            if (granted) {
-                startVoiceRecognition()
-            } else {
-                statusText.text = "Permiso del micrófono denegado"
-
-                Toast.makeText(
-                    this,
-                    "ARG AI necesita permiso para usar el micrófono.",
-                    Toast.LENGTH_LONG
-                ).show()
-            }
-        }
+    private val providerTypes = listOf(
+        AIProviderType.OPENAI,
+        AIProviderType.GEMINI,
+        AIProviderType.DEEPSEEK,
+        AIProviderType.GROK,
+        AIProviderType.MISTRAL
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
 
         ThemeManager.applySavedTheme(this)
 
-        super.onCreate(savedInstanceState)
+        createInterface()
+        initializeVoice()
 
-        isDark = ThemeManager.getSavedTheme(this) != ThemeManager.LIGHT
+        addMessage(
+            "ARG AI",
+            "¡Hola! Soy ARG AI. ¿En qué puedo ayudarte?"
+        )
 
-        buildInterface()
-        showWelcomeMessage()
-        initializeVoiceManager()
+        selectInitialProvider()
     }
 
-    // --------------------------------
-    // INTERFAZ
-    // --------------------------------
+    private fun createInterface() {
 
-    private fun buildInterface() {
+        val dark = ThemeManager.isDark(this)
 
-        val root = LinearLayout(this).apply {
+        val background = if (dark) {
+            Color.rgb(7, 17, 31)
+        } else {
+            Color.rgb(245, 248, 252)
+        }
+
+        val foreground = if (dark) {
+            Color.WHITE
+        } else {
+            Color.rgb(25, 35, 50)
+        }
+
+        val card = if (dark) {
+            Color.rgb(16, 32, 52)
+        } else {
+            Color.rgb(230, 238, 247)
+        }
+
+        val blue = Color.rgb(67, 200, 255)
+
+        mainLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(backgroundColor)
+            setBackgroundColor(background)
+            setPadding(12, 8, 12, 8)
         }
 
         // ENCABEZADO
@@ -105,83 +102,63 @@ class MainActivity : AppCompatActivity() {
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(18, 16, 18, 12)
-            setBackgroundColor(surfaceColor)
         }
 
         val logo = TextView(this).apply {
-
-            val spannable =
-                android.text.SpannableString("ARG AI")
-
-            val cyan = Color.rgb(67, 200, 255)
-            val yellow = Color.rgb(255, 212, 59)
-
-            val positions = listOf(
-                0 to 1,
-                1 to 2,
-                2 to 3,
-                4 to 5,
-                5 to 6
-            )
-
-            val colors = listOf(
-                cyan,
-                Color.WHITE,
-                yellow,
-                Color.WHITE,
-                cyan
-            )
-
-            positions.forEachIndexed { index, range ->
-
-                spannable.setSpan(
-                    android.text.style.ForegroundColorSpan(
-                        colors[index]
-                    ),
-                    range.first,
-                    range.second,
-                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
-                )
-            }
-
-            text = spannable
-            textSize = 27f
-            typeface = Typeface.DEFAULT_BOLD
+            text = "ARG AI"
+            textSize = 25f
+            setTextColor(blue)
+            setTypeface(null, android.graphics.Typeface.BOLD)
         }
 
         header.addView(
             logo,
-            LinearLayout.LayoutParams(0, -2, 1f)
+            LinearLayout.LayoutParams(0, 55, 1f)
         )
 
-        themeButton = TextView(this).apply {
-            textSize = 22f
-            gravity = Gravity.CENTER
-            setPadding(12, 8, 12, 8)
-
+        themeButton = Button(this).apply {
+            text = if (dark) "☀️" else "🌙"
             setOnClickListener {
-                toggleTheme()
+                ThemeManager.toggleTheme(this@MainActivity)
+                recreate()
             }
         }
 
         header.addView(themeButton)
-        root.addView(header)
 
-        // SELECTOR DE PROVEEDOR
+        mainLayout.addView(header)
 
-        val providerArea = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(16, 12, 16, 8)
+        // BOTÓN DE PROYECTOS
+
+        val projectButton = Button(this).apply {
+            text = "📁 Mis proyectos"
+            setTextColor(foreground)
+            setBackgroundColor(card)
+
+            setOnClickListener {
+                openProjectManager()
+            }
         }
 
-        val providerLabel = TextView(this).apply {
-            text = "MODELO DE INTELIGENCIA ARTIFICIAL"
-            textSize = 11f
-            setTextColor(secondaryColor)
+        mainLayout.addView(
+            projectButton,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                48
+            ).apply {
+                bottomMargin = 8
+            }
+        )
+
+        // SELECTOR DE IA
+
+        val providerTitle = TextView(this).apply {
+            text = "Modelo de inteligencia artificial"
+            textSize = 13f
+            setTextColor(foreground)
         }
 
-        providerArea.addView(providerLabel)
+        mainLayout.addView(providerTitle)
 
         providerSpinner = Spinner(this)
 
@@ -202,91 +179,83 @@ class MainActivity : AppCompatActivity() {
 
                 override fun onItemSelected(
                     parent: android.widget.AdapterView<*>?,
-                    view: View?,
+                    view: android.view.View?,
                     position: Int,
                     id: Long
                 ) {
-
-                    val type = when (position) {
-                        0 -> AIProviderType.OPENAI
-                        1 -> AIProviderType.GEMINI
-                        2 -> AIProviderType.DEEPSEEK
-                        3 -> AIProviderType.GROK
-                        else -> AIProviderType.MISTRAL
-                    }
-
-                    AIEngine.selectProvider(type)
+                    AIEngine.selectProvider(
+                        providerTypes[position]
+                    )
 
                     statusText.text =
-                        "Proveedor seleccionado: ${providers[position]}"
+                        "Modelo seleccionado: ${providers[position]}"
                 }
 
                 override fun onNothingSelected(
                     parent: android.widget.AdapterView<*>?
-                ) {}
+                ) = Unit
             }
 
-        providerArea.addView(providerSpinner)
-        root.addView(providerArea)
+        mainLayout.addView(providerSpinner)
 
         // ESTADO
 
         statusText = TextView(this).apply {
             text = "ARG AI preparado"
             textSize = 12f
-            setTextColor(secondaryColor)
-            setPadding(18, 4, 18, 8)
+            setTextColor(blue)
+            setPadding(4, 8, 4, 8)
         }
 
-        root.addView(statusText)
+        mainLayout.addView(statusText)
 
         // CHAT
 
-        val scrollView = ScrollView(this).apply {
+        chatScroll = ScrollView(this).apply {
             isFillViewport = true
-            clipToPadding = false
-            setPadding(12, 8, 12, 12)
+            setBackgroundColor(background)
         }
 
-        chatContainer = LinearLayout(this).apply {
+        chatLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            setPadding(4, 8, 4, 8)
         }
 
-        scrollView.addView(chatContainer)
-
-        root.addView(
-            scrollView,
-            LinearLayout.LayoutParams(0, 0, 1f).apply {
-                width = -1
-                height = 0
-            }
+        chatScroll.addView(
+            chatLayout,
+            ScrollView.LayoutParams(
+                ScrollView.LayoutParams.MATCH_PARENT,
+                ScrollView.LayoutParams.WRAP_CONTENT
+            )
         )
 
-        // ÁREA DE ESCRITURA
+        mainLayout.addView(
+            chatScroll,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+        )
 
-        val inputArea = LinearLayout(this).apply {
+        // ENTRADA DE MENSAJES
+
+        val inputContainer = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(12, 10, 12, 12)
-            setBackgroundColor(surfaceColor)
         }
 
         messageInput = EditText(this).apply {
-            hint = "Preguntale algo a ARG AI..."
+            hint = "Escribí tu mensaje..."
             textSize = 15f
-            setTextColor(textColor)
-            setHintTextColor(secondaryColor)
-            setPadding(14, 12, 14, 12)
+            setTextColor(foreground)
+            setHintTextColor(Color.GRAY)
+            setBackgroundColor(card)
+            setPadding(12, 8, 12, 8)
             minLines = 1
             maxLines = 4
 
             imeOptions = EditorInfo.IME_ACTION_SEND
-
-            background = roundedBackground(
-                if (isDark) Color.rgb(30, 40, 56)
-                else Color.rgb(235, 239, 245),
-                22
-            )
 
             setOnEditorActionListener { _, actionId, _ ->
                 if (actionId == EditorInfo.IME_ACTION_SEND) {
@@ -298,306 +267,290 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        inputArea.addView(
+        inputContainer.addView(
             messageInput,
-            LinearLayout.LayoutParams(0, -2, 1f)
+            LinearLayout.LayoutParams(
+                0,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                1f
+            )
         )
 
-        micButton = TextView(this).apply {
+        micButton = Button(this).apply {
             text = "🎙"
-            textSize = 23f
-            gravity = Gravity.CENTER
-            setPadding(12, 10, 12, 10)
-
             setOnClickListener {
-                toggleVoiceRecognition()
+                toggleVoice()
             }
         }
 
-        inputArea.addView(micButton)
+        inputContainer.addView(micButton)
 
-        sendButton = TextView(this).apply {
+        sendButton = Button(this).apply {
             text = "➤"
-            textSize = 23f
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            setPadding(15, 10, 15, 10)
-
-            background = roundedBackground(
-                Color.rgb(22, 119, 255),
-                24
-            )
-
             setOnClickListener {
                 sendMessage()
             }
         }
 
-        inputArea.addView(sendButton)
-        root.addView(inputArea)
+        inputContainer.addView(sendButton)
 
-        setContentView(root)
+        mainLayout.addView(inputContainer)
 
-        updateThemeButton()
+        setContentView(mainLayout)
     }
 
-    // --------------------------------
-    // MENSAJES
-    // --------------------------------
+    private fun selectInitialProvider() {
+        providerSpinner.setSelection(0)
+    }
 
-    private fun showWelcomeMessage() {
+    // ABRIR ADMINISTRADOR DE PROYECTOS
 
-        addMessage(
-            "¡Hola! Soy ARG AI. ¿En qué puedo ayudarte hoy?",
-            false
+    private fun openProjectManager() {
+        val intent = Intent(
+            this,
+            ProjectManagerActivity::class.java
         )
+
+        startActivityForResult(intent, 2001)
     }
+
+    @Deprecated("Se conserva compatibilidad con el flujo actual.")
+    override fun onActivityResult(
+        requestCode: Int,
+        resultCode: Int,
+        data: Intent?
+    ) {
+        super.onActivityResult(requestCode, resultCode, data)
+
+        if (
+            requestCode == 2001 &&
+            resultCode == RESULT_OK
+        ) {
+            val projectId = data?.getStringExtra(
+                ProjectManagerActivity.EXTRA_PROJECT_ID
+            )
+
+            if (!projectId.isNullOrBlank()) {
+                val result = ProjectActivityManager.openProject(
+                    this,
+                    projectId
+                )
+
+                Toast.makeText(
+                    this,
+                    result.message,
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
+    // AGREGAR MENSAJES AL CHAT
+
+    private fun addMessage(
+        sender: String,
+        message: String
+    ) {
+        val dark = ThemeManager.isDark(this)
+
+        val textColor = if (dark) {
+            Color.WHITE
+        } else {
+            Color.rgb(25, 35, 50)
+        }
+
+        val messageView = TextView(this).apply {
+            text = "$sender\n$message"
+            textSize = 15f
+            setTextColor(textColor)
+            setPadding(14, 12, 14, 12)
+            setBackgroundColor(
+                if (sender == "ARG AI") {
+                    Color.rgb(16, 45, 68)
+                } else {
+                    if (dark) {
+                        Color.rgb(27, 48, 70)
+                    } else {
+                        Color.rgb(220, 235, 248)
+                    }
+                }
+            )
+        }
+
+        val params = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply {
+            bottomMargin = 10
+        }
+
+        chatLayout.addView(messageView, params)
+
+        chatScroll.post {
+            chatScroll.fullScroll(ScrollView.FOCUS_DOWN)
+        }
+    }
+
+    // ENVIAR MENSAJES A LA IA
 
     private fun sendMessage() {
 
         if (isSending) return
 
-        val message = messageInput.text.toString().trim()
+        val message = messageInput.text
+            .toString()
+            .trim()
 
-        if (message.isEmpty()) return
+        if (message.isBlank()) return
 
         messageInput.text.clear()
 
-        addMessage(message, true)
+        addMessage("Vos", message)
 
         isSending = true
         sendButton.isEnabled = false
+
         statusText.text = "ARG AI está pensando..."
 
         lifecycleScope.launch {
 
             try {
-
-                val response = AIEngine.sendMessage(message)
+                val response = withContext(Dispatchers.IO) {
+                    AIEngine.sendMessage(message)
+                }
 
                 if (response.success) {
-
-                    addMessage(response.text, false)
+                    addMessage("ARG AI", response.text)
 
                     voiceManager?.speak(response.text)
 
-                    statusText.text = "Respuesta recibida"
-
+                    statusText.text =
+                        "Respuesta generada correctamente."
                 } else {
-
                     addMessage(
-                        response.error
-                            ?: "No se pudo obtener una respuesta.",
-                        false
+                        "ARG AI",
+                        response.error ?: "No se pudo obtener una respuesta."
                     )
 
-                    statusText.text = "Error del proveedor"
+                    statusText.text = "Error de respuesta."
                 }
 
             } catch (e: Exception) {
 
                 addMessage(
-                    "No se pudo conectar con la IA: ${
-                        e.message ?: "Error desconocido"
-                    }",
-                    false
+                    "ARG AI",
+                    "Ocurrió un error: ${e.message}"
                 )
 
-                statusText.text = "Conexión no disponible"
-
-            } finally {
-
-                isSending = false
-                sendButton.isEnabled = true
+                statusText.text = "Error de conexión."
             }
+
+            isSending = false
+            sendButton.isEnabled = true
         }
     }
 
-    private fun addMessage(
-        message: String,
-        isUser: Boolean
-    ) {
+    // SISTEMA DE VOZ
 
-        val bubble = TextView(this).apply {
-            text = message
-            textSize = 15f
-
-            setTextColor(
-                if (isUser) Color.WHITE else textColor
-            )
-
-            setPadding(16, 13, 16, 13)
-
-            background = roundedBackground(
-                if (isUser) Color.rgb(22, 119, 255)
-                else surfaceColor,
-                18
-            )
-        }
-
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-
-            gravity = if (isUser) {
-                Gravity.END
-            } else {
-                Gravity.START
-            }
-
-            setPadding(4, 7, 4, 7)
-        }
-
-        row.addView(
-            bubble,
-            LinearLayout.LayoutParams(
-                (resources.displayMetrics.widthPixels * 0.78f).toInt(),
-                -2
-            )
-        )
-
-        chatContainer.addView(row)
-
-        chatContainer.post {
-            val scroll = chatContainer.parent as? ScrollView
-            scroll?.fullScroll(View.FOCUS_DOWN)
-        }
-    }
-
-    // --------------------------------
-    // VOZ
-    // --------------------------------
-
-    private fun initializeVoiceManager() {
+    private fun initializeVoice() {
 
         voiceManager = VoiceManager(
             this,
             object : VoiceManager.Listener {
 
                 override fun onSpeechResult(text: String) {
+                    runOnUiThread {
+                        messageInput.setText(text)
+                        messageInput.setSelection(text.length)
+                        isListening = false
+                        micButton.text = "🎙"
 
-                    isListening = false
-                    micButton.text = "🎙"
-
-                    messageInput.setText(text)
-
-                    sendMessage()
+                        sendMessage()
+                    }
                 }
 
                 override fun onSpeechError(error: String) {
-
-                    isListening = false
-                    micButton.text = "🎙"
-
-                    statusText.text = error
+                    runOnUiThread {
+                        isListening = false
+                        micButton.text = "🎙"
+                        statusText.text = "Error de voz: $error"
+                    }
                 }
 
                 override fun onSpeechStarted() {
-
-                    isListening = true
-                    micButton.text = "⏹"
-
-                    statusText.text =
-                        "ARG AI te está escuchando..."
+                    runOnUiThread {
+                        isListening = true
+                        micButton.text = "⏹"
+                        statusText.text = "Escuchando..."
+                    }
                 }
 
                 override fun onSpeechFinished() {
-
-                    isListening = false
-                    micButton.text = "🎙"
+                    runOnUiThread {
+                        isListening = false
+                        micButton.text = "🎙"
+                    }
                 }
             }
         )
     }
 
-    private fun toggleVoiceRecognition() {
+    private fun toggleVoice() {
 
         if (isListening) {
-
             voiceManager?.stopListening()
-
             isListening = false
             micButton.text = "🎙"
-
-            statusText.text = "Escucha detenida"
-
-        } else {
-
-            requestMicrophonePermission()
+            return
         }
-    }
-
-    private fun requestMicrophonePermission() {
 
         if (
             ContextCompat.checkSelfPermission(
                 this,
                 Manifest.permission.RECORD_AUDIO
-            ) == PackageManager.PERMISSION_GRANTED
+            ) != PackageManager.PERMISSION_GRANTED
         ) {
-
-            startVoiceRecognition()
-
-        } else {
-
-            microphonePermission.launch(
-                Manifest.permission.RECORD_AUDIO
+            ActivityCompat.requestPermissions(
+                this,
+                arrayOf(Manifest.permission.RECORD_AUDIO),
+                audioPermissionRequest
             )
+            return
         }
-    }
-
-    private fun startVoiceRecognition() {
 
         voiceManager?.startListening()
     }
 
-    // --------------------------------
-    // TEMA
-    // --------------------------------
-
-    private fun toggleTheme() {
-
-        isDark = !isDark
-
-        ThemeManager.setTheme(
-            this,
-            if (isDark) ThemeManager.DARK
-            else ThemeManager.LIGHT
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(
+            requestCode,
+            permissions,
+            grantResults
         )
 
-        recreate()
-    }
-
-    private fun updateThemeButton() {
-
-        themeButton.text = if (isDark) "☀️" else "🌙"
-    }
-
-    // --------------------------------
-    // DISEÑO
-    // --------------------------------
-
-    private fun roundedBackground(
-        color: Int,
-        radius: Int
-    ): GradientDrawable {
-
-        return GradientDrawable().apply {
-            setColor(color)
-
-            cornerRadius =
-                radius * resources.displayMetrics.density
+        if (requestCode == audioPermissionRequest) {
+            if (
+                grantResults.isNotEmpty() &&
+                grantResults[0] == PackageManager.PERMISSION_GRANTED
+            ) {
+                voiceManager?.startListening()
+            } else {
+                Toast.makeText(
+                    this,
+                    "Necesitás permitir el micrófono para usar la voz.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
         }
     }
 
-    // --------------------------------
-    // CIERRE
-    // --------------------------------
-
     override fun onDestroy() {
-
         voiceManager?.destroy()
         voiceManager = null
-
         super.onDestroy()
     }
 }
