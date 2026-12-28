@@ -1,0 +1,54 @@
+
+name: Generate Official Gradle Wrapper
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    name: Generate Gradle 8.9 Wrapper
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Generate official wrapper
+        shell: bash
+        run: |
+          mkdir -p /tmp/wrapper-generator
+          cd /tmp/wrapper-generator
+
+          printf "rootProject.name = 'WrapperGenerator'\n" > settings.gradle
+
+          printf "tasks.register('hello')\n" > build.gradle
+
+          gradle wrapper \
+            --gradle-version 8.9 \
+            --distribution-type bin
+
+      - name: Prepare wrapper files
+        run: |
+          mkdir -p wrapper-output/gradle/wrapper
+
+          cp /tmp/wrapper-generator/gradlew wrapper-output/
+          cp /tmp/wrapper-generator/gradlew.bat wrapper-output/
+          cp /tmp/wrapper-generator/gradle/wrapper/gradle-wrapper.jar wrapper-output/gradle/wrapper/
+          cp /tmp/wrapper-generator/gradle/wrapper/gradle-wrapper.properties wrapper-output/gradle/wrapper/
+
+          chmod +x wrapper-output/gradlew
+
+      - name: Upload official wrapper
+        uses: actions/upload-artifact@v4
+        with:
+          name: ARG-AI-Official-Gradle-Wrapper-8.9
+          path: wrapper-output/
+          retention-days: 7
