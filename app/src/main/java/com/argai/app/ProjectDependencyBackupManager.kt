@@ -35,13 +35,10 @@ object ProjectDependencyBackupManager {
         projectId: String
     ): File? {
 
-        val result = ProjectManager.getProject(context, projectId)
+        val project = ProjectManager.getProject(context, projectId)
+            ?: return null
 
-        if (!result.success || result.project == null) {
-            return null
-        }
-
-        val root = File(result.project.path).canonicalFile
+        val root = File(project.path).canonicalFile
 
         if (!root.exists() || !root.isDirectory) {
             return null

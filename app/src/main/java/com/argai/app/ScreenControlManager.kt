@@ -53,7 +53,9 @@ object ScreenControlManager {
             )
 
         return try {
-            val texts = service.getVisibleTexts()
+            val texts = service.getVisibleText()
+                .lines()
+                .filter { it.isNotBlank() }
 
             ScreenControlResult(
                 true,
@@ -83,7 +85,7 @@ object ScreenControlManager {
             )
 
         return try {
-            val clicked = service.clickByText(text)
+            val clicked = service.clickText(text)
 
             ScreenControlResult(
                 clicked,
@@ -148,10 +150,10 @@ object ScreenControlManager {
         return try {
             val success = when (action) {
                 AccessibilityAction.BACK ->
-                    service.performBack()
+                    service.goBack()
 
                 AccessibilityAction.HOME ->
-                    service.performHome()
+                    service.goHome()
             }
 
             ScreenControlResult(

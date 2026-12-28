@@ -33,13 +33,10 @@ object ProjectDependencyManager {
         projectId: String
     ): String {
 
-        val result = ProjectManager.getProject(context, projectId)
+        val project = ProjectManager.getProject(context, projectId)
+            ?: return "unknown"
 
-        if (!result.success || result.project == null) {
-            return "unknown"
-        }
-
-        val root = File(result.project.path)
+        val root = File(project.path)
 
         return when {
             File(root, "app/build.gradle.kts").exists() ||
@@ -64,16 +61,13 @@ object ProjectDependencyManager {
         projectId: String
     ): ARGDependencyResult {
 
-        val result = ProjectManager.getProject(context, projectId)
-
-        if (!result.success || result.project == null) {
-            return ARGDependencyResult(
+        val project = ProjectManager.getProject(context, projectId)
+            ?: return ARGDependencyResult(
                 false,
                 "No se encontró el proyecto."
             )
-        }
 
-        val root = File(result.project.path)
+        val root = File(project.path)
 
         return when (detectDependencySystem(context, projectId)) {
             "gradle" -> readGradleDependencies(root)
@@ -294,16 +288,13 @@ object ProjectDependencyManager {
             )
         }
 
-        val projectResult = ProjectManager.getProject(context, projectId)
-
-        if (!projectResult.success || projectResult.project == null) {
-            return ARGDependencyResult(
+        val project = ProjectManager.getProject(context, projectId)
+            ?: return ARGDependencyResult(
                 false,
                 "No se encontró el proyecto."
             )
-        }
 
-        val root = File(projectResult.project.path)
+        val root = File(project.path)
 
         val candidates = listOf(
             File(root, "app/build.gradle.kts"),

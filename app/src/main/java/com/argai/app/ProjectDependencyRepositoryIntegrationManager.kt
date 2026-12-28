@@ -26,7 +26,7 @@ object ProjectDependencyRepositoryIntegrationManager {
     ): File {
         val project = ProjectManager.getProject(context, projectId)
 
-        require(project.success) {
+        require(project != null) {
             "No se encontró el proyecto."
         }
 

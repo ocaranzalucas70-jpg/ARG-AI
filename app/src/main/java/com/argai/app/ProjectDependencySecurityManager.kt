@@ -57,16 +57,12 @@ object ProjectDependencySecurityManager {
         projectId: String
     ): ARGDependencySecurityResult {
 
-        val projectResult =
-            ProjectManager.getProject(context, projectId)
-
-        if (!projectResult.success || projectResult.project == null) {
-            return failure("No se encontró el proyecto.")
-        }
+        val project = ProjectManager.getProject(context, projectId)
+            ?: return failure("No se encontró el proyecto.")
 
         return try {
 
-            val root = File(projectResult.project.path).canonicalFile
+            val root = File(project.path).canonicalFile
 
             if (!root.exists() || !root.isDirectory) {
                 return failure("La carpeta del proyecto no existe.")

@@ -182,7 +182,7 @@ object ProjectCodeReviewManager {
                 )
             }
 
-            val raw = response.content
+            val raw = response.text
 
             ARGCodeReviewResult(
                 success = true,
@@ -276,17 +276,17 @@ object ProjectCodeReviewManager {
                 projectId = projectId,
                 projectName = project.name,
                 issues = if (response.success) {
-                    parseIssues(response.content)
+                    parseIssues(response.text)
                 } else {
                     emptyList()
                 },
                 summary = if (response.success) {
-                    extractSummary(response.content)
+                    extractSummary(response.text)
                 } else {
                     ""
                 },
                 rawResponse = if (response.success) {
-                    response.content
+                    response.text
                 } else {
                     null
                 }

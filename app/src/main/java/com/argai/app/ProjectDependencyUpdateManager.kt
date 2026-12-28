@@ -278,16 +278,13 @@ object ProjectDependencyUpdateManager {
 
         val update = history[index]
 
-        val projectResult = ProjectManager.getProject(context, projectId)
-
-        if (!projectResult.success || projectResult.project == null) {
-            return ARGDependencyUpdateResult(
+        val project = ProjectManager.getProject(context, projectId)
+            ?: return ARGDependencyUpdateResult(
                 false,
                 "No se encontró el proyecto."
             )
-        }
 
-        val root = File(projectResult.project.path)
+        val root = File(project.path)
             .canonicalFile
 
         val target = File(root, update.sourceFile)
