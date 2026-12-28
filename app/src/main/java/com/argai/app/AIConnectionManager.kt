@@ -63,7 +63,7 @@ object AIConnectionManager {
             val result = ConnectionInfo(
                 type,
                 ConnectionState.DISCONNECTED,
-                "Este proveedor no está configurado."
+                "Falta configurar la API Key de ${type.displayName}."
             )
 
             updateStatus(type, result.state, result.message)
@@ -83,11 +83,11 @@ object AIConnectionManager {
 
             // Evita confundir la respuesta de otra IA
             // con una prueba del proveedor solicitado.
-            if (AISettings.getSelectedProvider() != type) {
+            if (response.provider != type) {
                 val result = ConnectionInfo(
                     type,
                     ConnectionState.ERROR,
-                    "Seleccioná este proveedor antes de probarlo."
+                    "La prueba de ${type.displayName} recibió una respuesta de ${response.provider.displayName}."
                 )
 
                 updateStatus(type, result.state, result.message)

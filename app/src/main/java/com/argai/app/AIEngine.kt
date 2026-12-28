@@ -1,12 +1,14 @@
 
 package com.argai.app
 
-enum class AIProviderType {
-    OPENAI,
-    GEMINI,
-    DEEPSEEK,
-    GROK,
-    MISTRAL
+enum class AIProviderType(
+    val displayName: String
+) {
+    OPENAI("OpenAI"),
+    GEMINI("Google Gemini"),
+    DEEPSEEK("DeepSeek"),
+    GROK("Grok"),
+    MISTRAL("Mistral")
 }
 
 data class AIRequest(
@@ -35,6 +37,7 @@ object AIEngine {
     private val providers =
         mutableMapOf<AIProviderType, AIModelProvider>()
 
+    @Volatile
     var selectedProvider: AIProviderType =
         AIProviderType.OPENAI
         private set
@@ -78,11 +81,6 @@ object AIEngine {
     fun selectProvider(
         type: AIProviderType
     ): Boolean {
-
-        if (!providers.containsKey(type)) {
-            return false
-        }
-
         selectedProvider = type
         return true
     }
@@ -112,31 +110,33 @@ object AIEngine {
         message: String,
         conversationId: String? = null
     ): AIResponse {
+        val selectedType = synchronized(this) {
+            selectedProvider
+        }
 
         if (message.isBlank()) {
             return AIResponse(
                 text = "",
-                provider = selectedProvider,
+                provider = selectedType,
                 success = false,
                 error = "El mensaje está vacío."
             )
         }
 
         val provider = synchronized(this) {
-            providers[selectedProvider]
+            providers[selectedType]
         }
 
         if (provider == null) {
             return AIResponse(
                 text = "",
-                provider = selectedProvider,
+                provider = selectedType,
                 success = false,
-                error = "El proveedor ${selectedProvider.name} todavía no está configurado."
+                error = "Falta configurar la API Key de ${selectedType.displayName}."
             )
         }
 
         return try {
-
             val response = provider.generate(
                 AIRequest(
                     message = message,
@@ -144,20 +144,34 @@ object AIEngine {
                 )
             )
 
-            if (response.success) {
-                response
-            } else {
-                response
+            when {
+                response.provider != selectedType -> AIResponse(
+                    text = "",
+                    provider = selectedType,
+                    success = false,
+                    error = "El proveedor seleccionado (${selectedType.displayName}) recibió una respuesta de ${response.provider.displayName}."
+                )
+
+                response.success && response.text.isBlank() -> AIResponse(
+                    text = "",
+                    provider = selectedType,
+                    success = false,
+                    error = "${selectedType.displayName} devolvió una respuesta vacía."
+                )
+
+                !response.success && response.error.isNullOrBlank() -> response.copy(
+                    error = "${selectedType.displayName} no pudo generar una respuesta."
+                )
+
+                else -> response
             }
-
         } catch (e: Exception) {
-
             AIResponse(
                 text = "",
-                provider = selectedProvider,
+                provider = selectedType,
                 success = false,
                 error = e.message
-                    ?: "Error desconocido al conectar con la IA."
+                    ?: "Error desconocido al conectar con ${selectedType.displayName}."
             )
         }
     }

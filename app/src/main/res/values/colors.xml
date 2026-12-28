@@ -4,7 +4,12 @@
     <color name="arg_blue">#1677FF</color>
     <color name="arg_yellow">#FFD43B</color>
     <color name="arg_white">#FFFFFF</color>
-    <color name="arg_black">#080D16</color>
-    <color name="arg_dark">#101827</color>
+    <color name="arg_black">#07111F</color>
+    <color name="arg_dark">#07111F</color>
+    <color name="arg_surface">#10283D</color>
+    <color name="arg_surface_elevated">#0B1D2D</color>
+    <color name="arg_border">#1D3A50</color>
+    <color name="arg_error">#FF8189</color>
+    <color name="arg_success">#65D6A4</color>
     <color name="arg_gray">#8995A8</color>
 </resources>

@@ -36,6 +36,9 @@ jobs:
       - name: Dar permisos a Gradle
         run: chmod +x gradlew
 
+      - name: Probar selección y proveedores
+        run: ./gradlew :app:testDebugUnitTest
+
       - name: Verificar código Kotlin
         run: ./gradlew :app:compileDebugKotlin
 

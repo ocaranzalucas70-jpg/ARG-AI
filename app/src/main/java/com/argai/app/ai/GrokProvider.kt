@@ -73,7 +73,17 @@ class GrokProvider(
                         text = "",
                         provider = type,
                         success = false,
-                        error = "Grok HTTP ${response.code}: $responseBody"
+                        error = "Grok HTTP ${response.code}: " +
+                            responseBody.ifBlank { "respuesta vacía" }
+                    )
+                }
+
+                if (responseBody.isBlank()) {
+                    return@withContext AIResponse(
+                        text = "",
+                        provider = type,
+                        success = false,
+                        error = "Grok devolvió un cuerpo HTTP vacío."
                     )
                 }
 

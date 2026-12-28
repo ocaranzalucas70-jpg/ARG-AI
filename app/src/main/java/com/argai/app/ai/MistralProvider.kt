@@ -73,7 +73,17 @@ class MistralProvider(
                         text = "",
                         provider = type,
                         success = false,
-                        error = "Mistral HTTP ${response.code}: $responseBody"
+                        error = "Mistral HTTP ${response.code}: " +
+                            responseBody.ifBlank { "respuesta vacía" }
+                    )
+                }
+
+                if (responseBody.isBlank()) {
+                    return@withContext AIResponse(
+                        text = "",
+                        provider = type,
+                        success = false,
+                        error = "Mistral devolvió un cuerpo HTTP vacío."
                     )
                 }
 
