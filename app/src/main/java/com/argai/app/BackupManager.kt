@@ -29,7 +29,7 @@ object BackupManager {
         destination: Uri
     ): BackupResult {
         return try {
-            val conversations = ConversationManager.getAllConversations()
+            val conversations = ConversationManager.getAllConversations(context)
 
             val conversationArray = JSONArray()
 
@@ -45,8 +45,11 @@ object BackupManager {
                     conversation.messages.forEach { message ->
                         messages.put(JSONObject().apply {
                             put("id", message.id)
-                            put("role", message.role)
-                            put("content", message.content)
+                            put(
+                                "role",
+                                if (message.isUser) "user" else "assistant"
+                            )
+                            put("content", message.text)
                             put("timestamp", message.timestamp)
                         })
                     }
@@ -57,13 +60,14 @@ object BackupManager {
                 conversationArray.put(conversationObject)
             }
 
+            val appSettings = AppSettings.getSettings(context)
             val settings = JSONObject().apply {
                 put("theme", ThemeManager.getSavedTheme(context))
-                put("language", AppSettings.getLanguage(context))
-                put("voiceEnabled", AppSettings.isVoiceEnabled(context))
-                put("notificationsEnabled", AppSettings.areNotificationsEnabled(context))
-                put("autoSpeak", AppSettings.isAutoSpeakEnabled(context))
-                put("saveHistory", AppSettings.isSaveHistoryEnabled(context))
+                put("language", appSettings.language)
+                put("voiceEnabled", appSettings.voiceEnabled)
+                put("notificationsEnabled", appSettings.notificationsEnabled)
+                put("autoSpeak", appSettings.autoSpeak)
+                put("saveHistory", appSettings.saveHistory)
             }
 
             val backup = JSONObject().apply {
@@ -143,30 +147,32 @@ object BackupManager {
                 val messagesJson = item.optJSONArray("messages")
                     ?: JSONArray()
 
-                val messages = mutableListOf<ChatMessage>()
+                val conversation = ConversationManager.createConversation(
+                    context,
+                    item.optString("title", "Nueva conversación")
+                )
 
                 for (messageIndex in 0 until messagesJson.length()) {
                     val message = messagesJson.getJSONObject(messageIndex)
+                    val role = message.optString("role")
+                    val isUser = message.optBoolean(
+                        "isUser",
+                        role.equals("user", ignoreCase = true)
+                    )
 
-                    messages.add(
-                        ChatMessage(
-                            id = message.optString("id"),
-                            role = message.optString("role"),
-                            content = message.optString("content"),
-                            timestamp = message.optLong("timestamp")
-                        )
+                    ConversationManager.addMessage(
+                        context = context,
+                        conversationId = conversation.id,
+                        text = message.optString(
+                            "content",
+                            message.optString("text")
+                        ),
+                        isUser = isUser,
+                        provider = message.optString("provider")
+                            .takeIf { it.isNotBlank() }
                     )
                 }
 
-                val conversation = Conversation(
-                    id = item.optString("id"),
-                    title = item.optString("title"),
-                    createdAt = item.optLong("createdAt"),
-                    updatedAt = item.optLong("updatedAt"),
-                    messages = messages
-                )
-
-                ConversationManager.importConversation(conversation)
                 imported++
             }
 

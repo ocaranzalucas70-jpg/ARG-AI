@@ -16,11 +16,11 @@ import android.widget.Toast
 
 object ProjectManagerUI {
 
-    private const val BLUE = Color.rgb(67, 200, 255)
-    private const val DARK = Color.rgb(7, 17, 31)
-    private const val CARD = Color.rgb(16, 32, 52)
-    private const val WHITE = Color.WHITE
-    private const val GRAY = Color.rgb(160, 175, 190)
+    private val BLUE = Color.rgb(67, 200, 255)
+    private val DARK = Color.rgb(7, 17, 31)
+    private val CARD = Color.rgb(16, 32, 52)
+    private val WHITE = Color.WHITE
+    private val GRAY = Color.rgb(160, 175, 190)
 
     private fun dp(context: Context, value: Int): Int {
         return (value * context.resources.displayMetrics.density).toInt()
@@ -142,6 +142,10 @@ object ProjectManagerUI {
             gravity = Gravity.CENTER
         }
 
+        val projectList = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+
         val createButton = createButton(
             context,
             "+ Crear"
@@ -201,10 +205,6 @@ object ProjectManagerUI {
         )
 
         root.addView(recentTitle)
-
-        val projectList = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-        }
 
         val scrollView = ScrollView(context).apply {
             isFillViewport = true
@@ -497,12 +497,12 @@ object ProjectManagerUI {
             .setNegativeButton("Cancelar", null)
             .setPositiveButton("Eliminar") { _, _ ->
 
-                val result = ProjectManager.deleteProject(
+                val deleted = ProjectManager.deleteProject(
                     context,
                     projectId
                 )
 
-                if (result.success) {
+                if (deleted) {
                     ProjectActivityManager.removeFromRecentProjects(
                         context,
                         projectId
@@ -523,7 +523,14 @@ object ProjectManagerUI {
                     }
                 }
 
-                showMessage(context, result.message)
+                showMessage(
+                    context,
+                    if (deleted) {
+                        "Proyecto eliminado correctamente."
+                    } else {
+                        "No se pudo eliminar el proyecto."
+                    }
+                )
                 onDeleted()
             }
             .show()

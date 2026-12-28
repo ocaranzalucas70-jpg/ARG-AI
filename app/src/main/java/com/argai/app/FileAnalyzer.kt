@@ -216,7 +216,7 @@ object FileAnalyzer {
 
             FileAnalysisResult(
                 file = file,
-                summary = response.content,
+                summary = response.text,
                 success = true
             )
 

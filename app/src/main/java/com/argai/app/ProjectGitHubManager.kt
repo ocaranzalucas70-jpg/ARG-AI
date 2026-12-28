@@ -344,7 +344,7 @@ object ProjectGitHubManager {
                     "Proyecto sincronizado correctamente.",
                     repositoryUrl = remoteUrl,
                     branch = branch,
-                    commitId = result.newHead?.name
+                    commitId = git.repository.resolve("HEAD")?.name
                 )
             }
 

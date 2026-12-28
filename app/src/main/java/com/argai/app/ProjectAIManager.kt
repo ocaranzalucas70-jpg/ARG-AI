@@ -166,7 +166,7 @@ object ProjectAIManager {
                     "No se pudo analizar el proyecto."
                 },
                 response = if (response.success) {
-                    response.content
+                    response.text
                 } else {
                     null
                 },
@@ -253,7 +253,7 @@ object ProjectAIManager {
                         "No se pudo analizar el archivo."
                     },
                     response = if (response.success) {
-                        response.content
+                        response.text
                     } else {
                         null
                     },

@@ -80,8 +80,7 @@ object ImageAnalyzer {
     /**
      * Analiza una imagen mediante el proveedor de IA.
      *
-     * Requiere que el proveedor seleccionado tenga soporte
-     * para imágenes y que AIEngine implemente esa función.
+     * El motor de IA actual solo acepta mensajes de texto.
      */
     suspend fun analyzeImage(
         bitmap: Bitmap,
@@ -97,26 +96,11 @@ object ImageAnalyzer {
                 )
             }
 
-            val base64 = encodeImage(bitmap)
-
-            val response = AIEngine.analyzeImage(
-                question = question,
-                base64Image = base64,
-                mimeType = "image/jpeg"
+            ImageAnalysisResult(
+                success = false,
+                description = "",
+                error = "El motor de IA configurado no admite entradas de imagen."
             )
-
-            if (response.success) {
-                ImageAnalysisResult(
-                    success = true,
-                    description = response.text
-                )
-            } else {
-                ImageAnalysisResult(
-                    success = false,
-                    description = "",
-                    error = response.error ?: "La IA no pudo analizar la imagen."
-                )
-            }
 
         } catch (e: Exception) {
             ImageAnalysisResult(

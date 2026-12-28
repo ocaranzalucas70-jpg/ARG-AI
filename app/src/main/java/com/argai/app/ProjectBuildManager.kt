@@ -46,19 +46,15 @@ object ProjectBuildManager {
         projectId: String
     ): ARGBuildValidation {
 
-        val projectResult = ProjectManager.getProject(context, projectId)
-
-        if (!projectResult.success || projectResult.project == null) {
-            return ARGBuildValidation(
+        val project = ProjectManager.getProject(context, projectId)
+            ?: return ARGBuildValidation(
                 valid = false,
                 projectType = "Desconocido",
                 detectedFiles = emptyList(),
                 missingFiles = emptyList(),
                 warnings = listOf("No se pudo encontrar el proyecto.")
             )
-        }
 
-        val project = projectResult.project
         val root = File(project.path)
 
         if (!root.exists() || !root.isDirectory) {
@@ -199,16 +195,12 @@ object ProjectBuildManager {
         buildType: String = "debug"
     ): ARGBuildResult {
 
-        val projectResult = ProjectManager.getProject(context, projectId)
-
-        if (!projectResult.success || projectResult.project == null) {
-            return ARGBuildResult(
+        val project = ProjectManager.getProject(context, projectId)
+            ?: return ARGBuildResult(
                 success = false,
                 message = "No se pudo encontrar el proyecto."
             )
-        }
 
-        val project = projectResult.project
         val root = File(project.path)
 
         val validation = validateProject(context, projectId)
@@ -306,11 +298,8 @@ object ProjectBuildManager {
         buildType: String = "debug"
     ): File? {
 
-        val projectResult = ProjectManager.getProject(context, projectId)
-
-        if (!projectResult.success || projectResult.project == null) {
-            return null
-        }
+        val project = ProjectManager.getProject(context, projectId)
+            ?: return null
 
         val type = if (buildType.equals("release", true)) {
             "release"
@@ -319,7 +308,7 @@ object ProjectBuildManager {
         }
 
         val directory = File(
-            projectResult.project.path,
+            project.path,
             "app/build/outputs/apk/$type"
         )
 

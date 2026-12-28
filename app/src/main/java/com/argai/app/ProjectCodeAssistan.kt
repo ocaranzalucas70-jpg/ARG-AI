@@ -118,7 +118,7 @@ object ProjectCodeAssistant {
                 )
             }
 
-            val proposed = extractCode(response.content)
+            val proposed = extractCode(response.text)
 
             if (proposed.isBlank()) {
                 return@withContext ARGCodeChangeProposal(

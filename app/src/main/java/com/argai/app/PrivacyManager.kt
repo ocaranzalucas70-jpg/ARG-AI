@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.ContextCompat
+import com.argai.app.accessibility.ARGAccessibilityService
 
 object PrivacyManager {
 
@@ -45,7 +46,7 @@ object PrivacyManager {
             notifications = notifications,
             internetAvailable = true,
             accessibilityEnabled = accessibility,
-            screenCaptureAuthorized = ScreenVision.isCapturing()
+            screenCaptureAuthorized = ScreenCaptureManager.isCapturing()
         )
     }
 
@@ -61,7 +62,7 @@ object PrivacyManager {
      * Comprueba si la captura de pantalla está activa.
      */
     fun isScreenCaptureActive(): Boolean {
-        return ScreenVision.isCapturing()
+        return ScreenCaptureManager.isCapturing()
     }
 
     /**
