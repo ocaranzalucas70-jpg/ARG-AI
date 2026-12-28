@@ -86,20 +86,20 @@ class MainActivity : AppCompatActivity() {
 
     private fun createInterface() {
         val dark = ThemeManager.isDark(this)
-        val background = if (dark) Color.rgb(7, 17, 31) else Color.rgb(244, 248, 252)
+        val pageBackground = if (dark) Color.rgb(7, 17, 31) else Color.rgb(244, 248, 252)
         val foreground = if (dark) Color.WHITE else Color.rgb(25, 35, 50)
         val surface = if (dark) Color.rgb(16, 40, 61) else Color.WHITE
         val surfaceRaised = if (dark) Color.rgb(11, 29, 45) else Color.rgb(232, 240, 248)
         val muted = if (dark) Color.rgb(145, 164, 184) else Color.rgb(91, 109, 128)
         val accent = Color.rgb(67, 200, 255)
 
-        window.statusBarColor = background
-        window.navigationBarColor = background
+        window.statusBarColor = pageBackground
+        window.navigationBarColor = pageBackground
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
 
         mainLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(background)
+            setBackgroundColor(pageBackground)
             setPadding(dp(18), dp(12), dp(18), dp(10))
         }
 
@@ -463,7 +463,7 @@ class MainActivity : AppCompatActivity() {
         mainLayout.addView(composer)
 
         rootLayout = FrameLayout(this).apply {
-            setBackgroundColor(background)
+            setBackgroundColor(pageBackground)
             addView(
                 mainLayout,
                 FrameLayout.LayoutParams(
