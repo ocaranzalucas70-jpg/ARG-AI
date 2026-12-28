@@ -15,7 +15,7 @@ import java.util.concurrent.TimeUnit
 
 class OpenAIProvider(
     private val apiKey: String,
-    override val modelName: String = "gpt-6.3-astra"
+    override val modelName: String = "gpt-4o-mini"
 ) : BaseAIProvider() {
 
     override val type = AIProviderType.OPENAI
@@ -34,7 +34,7 @@ class OpenAIProvider(
                 text = "",
                 provider = type,
                 success = false,
-                error = "Falta configurar la API Key."
+                error = "Falta configurar la API Key de OpenAI."
             )
         }
 
@@ -70,7 +70,17 @@ class OpenAIProvider(
                         text = "",
                         provider = type,
                         success = false,
-                        error = "OpenAI HTTP ${response.code}: $responseBody"
+                        error = "OpenAI HTTP ${response.code}: " +
+                            responseBody.ifBlank { "respuesta vacía" }
+                    )
+                }
+
+                if (responseBody.isBlank()) {
+                    return@withContext AIResponse(
+                        text = "",
+                        provider = type,
+                        success = false,
+                        error = "OpenAI devolvió un cuerpo HTTP vacío."
                     )
                 }
 
@@ -100,11 +110,22 @@ class OpenAIProvider(
                     }
                 }
 
-                AIResponse(
-                    text = textResult.toString(),
-                    provider = type,
-                    success = true
-                )
+                val answer = textResult.toString()
+
+                if (answer.isBlank()) {
+                    AIResponse(
+                        text = "",
+                        provider = type,
+                        success = false,
+                        error = "OpenAI no devolvió texto en la respuesta."
+                    )
+                } else {
+                    AIResponse(
+                        text = answer,
+                        provider = type,
+                        success = true
+                    )
+                }
             }
 
         } catch (e: Exception) {

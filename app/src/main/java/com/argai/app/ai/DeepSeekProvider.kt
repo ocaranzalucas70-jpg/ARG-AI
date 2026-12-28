@@ -73,7 +73,17 @@ class DeepSeekProvider(
                         text = "",
                         provider = type,
                         success = false,
-                        error = "DeepSeek HTTP ${response.code}: $responseBody"
+                        error = "DeepSeek HTTP ${response.code}: " +
+                            responseBody.ifBlank { "respuesta vacía" }
+                    )
+                }
+
+                if (responseBody.isBlank()) {
+                    return@withContext AIResponse(
+                        text = "",
+                        provider = type,
+                        success = false,
+                        error = "DeepSeek devolvió un cuerpo HTTP vacío."
                     )
                 }
 

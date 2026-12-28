@@ -2,10 +2,12 @@
 package com.argai.app
 
 import android.Manifest
+import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Bundle
+import android.text.InputType
 import android.view.Gravity
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
@@ -36,25 +38,13 @@ class MainActivity : AppCompatActivity() {
 
     private val audioPermissionRequest = 1001
 
-    private val providers = listOf(
-        "OpenAI",
-        "Google Gemini",
-        "DeepSeek",
-        "Grok",
-        "Mistral"
-    )
-
-    private val providerTypes = listOf(
-        AIProviderType.OPENAI,
-        AIProviderType.GEMINI,
-        AIProviderType.DEEPSEEK,
-        AIProviderType.GROK,
-        AIProviderType.MISTRAL
-    )
+    private val providerTypes = AIProviderType.values().toList()
+    private val providers = providerTypes.map { it.displayName }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        val providerSetup = AIProviderFactory.configure(this)
         ThemeManager.applySavedTheme(this)
 
         createInterface()
@@ -66,6 +56,9 @@ class MainActivity : AppCompatActivity() {
         )
 
         selectInitialProvider()
+        providerSetup.errors.firstOrNull()?.let {
+            statusText.text = it
+        }
     }
 
     private fun createInterface() {
@@ -184,12 +177,24 @@ class MainActivity : AppCompatActivity() {
                     position: Int,
                     id: Long
                 ) {
-                    AIEngine.selectProvider(
-                        providerTypes[position]
+                    val selectedType = providerTypes.getOrNull(position)
+                        ?: return
+
+                    AISettings.selectProvider(
+                        this@MainActivity,
+                        selectedType
                     )
 
-                    statusText.text =
-                        "Modelo seleccionado: ${providers[position]}"
+                    if (this@MainActivity::statusText.isInitialized) {
+                        statusText.text = if (
+                            AISettings.getProviderStatus(selectedType) ==
+                            AISettings.ProviderStatus.AVAILABLE
+                        ) {
+                            "Modelo seleccionado: ${selectedType.displayName}"
+                        } else {
+                            "Falta configurar la API Key de ${selectedType.displayName}."
+                        }
+                    }
                 }
 
                 override fun onNothingSelected(
@@ -301,7 +306,20 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun selectInitialProvider() {
-        providerSpinner.setSelection(0)
+        val selectedType = AISettings.getSelectedProvider(this)
+        val selectedIndex = providerTypes.indexOf(selectedType)
+            .coerceAtLeast(0)
+
+        AISettings.selectProvider(this, selectedType)
+        providerSpinner.setSelection(selectedIndex)
+        statusText.text = if (
+            AISettings.getProviderStatus(selectedType) ==
+            AISettings.ProviderStatus.AVAILABLE
+        ) {
+            "Modelo seleccionado: ${selectedType.displayName}"
+        } else {
+            "Falta configurar la API Key de ${selectedType.displayName}."
+        }
     }
 
     // ABRIR ADMINISTRADOR DE PROYECTOS
@@ -412,6 +430,7 @@ class MainActivity : AppCompatActivity() {
         sendButton.isEnabled = false
 
         statusText.text = "ARG AI está pensando..."
+        var providerNeedingKey: AIProviderType? = null
 
         lifecycleScope.launch {
 
@@ -428,27 +447,97 @@ class MainActivity : AppCompatActivity() {
                     statusText.text =
                         "Respuesta generada correctamente."
                 } else {
+                    val error = response.error
+                        ?: "No se pudo obtener una respuesta de ${response.provider.displayName}."
+
                     addMessage(
                         "ARG AI",
-                        response.error ?: "No se pudo obtener una respuesta."
+                        error
                     )
 
-                    statusText.text = "Error de respuesta."
+                    statusText.text = error
+
+                    if (
+                        AISettings.getProviderStatus(response.provider) ==
+                        AISettings.ProviderStatus.NOT_CONFIGURED
+                    ) {
+                        providerNeedingKey = response.provider
+                    }
                 }
 
             } catch (e: Exception) {
+                val error = e.message
+                    ?: "Error de conexión con ${AISettings.getSelectedProvider().displayName}."
 
                 addMessage(
                     "ARG AI",
-                    "Ocurrió un error: ${e.message}"
+                    error
                 )
 
-                statusText.text = "Error de conexión."
+                statusText.text = error
             }
 
             isSending = false
             sendButton.isEnabled = true
+            providerNeedingKey?.let(::showApiKeyDialog)
         }
+    }
+
+    private fun showApiKeyDialog(type: AIProviderType) {
+        val input = EditText(this).apply {
+            hint = "API Key de ${type.displayName}"
+            inputType = InputType.TYPE_CLASS_TEXT or
+                InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setSingleLine(true)
+        }
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Configurar ${type.displayName}")
+            .setMessage(
+                "La clave se cifra y se guarda únicamente en este dispositivo."
+            )
+            .setView(input)
+            .setNegativeButton("Cancelar", null)
+            .setPositiveButton("Guardar", null)
+            .create()
+
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener {
+                    val apiKey = input.text.toString().trim()
+
+                    if (apiKey.isBlank()) {
+                        input.error =
+                            "Ingresá la API Key de ${type.displayName}."
+                        return@setOnClickListener
+                    }
+
+                    try {
+                        AISettings.saveApiKey(this, type, apiKey)
+                        val setup = AIProviderFactory.configure(this)
+
+                        if (type !in setup.connected) {
+                            val error = setup.errors.firstOrNull()
+                                ?: "No se pudo configurar ${type.displayName}."
+                            input.error = error
+                            statusText.text = error
+                            return@setOnClickListener
+                        }
+
+                        input.text.clear()
+                        statusText.text =
+                            "${type.displayName} quedó configurado. Volvé a enviar tu mensaje."
+                        dialog.dismiss()
+                    } catch (e: Exception) {
+                        val error = e.message
+                            ?: "No se pudo guardar la API Key de ${type.displayName}."
+                        input.error = error
+                        statusText.text = error
+                    }
+                }
+        }
+
+        dialog.show()
     }
 
     // SISTEMA DE VOZ

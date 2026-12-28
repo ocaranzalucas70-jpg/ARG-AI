@@ -11,7 +11,6 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.MediaType.Companion.toMediaType
 import org.json.JSONObject
-import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
 class GeminiProvider(
@@ -40,8 +39,6 @@ class GeminiProvider(
         }
 
         try {
-            val encodedKey = URLEncoder.encode(apiKey, "UTF-8")
-
             val json = JSONObject().apply {
                 put(
                     "contents",
@@ -68,9 +65,10 @@ class GeminiProvider(
 
             val httpRequest = Request.Builder()
                 .url(
-                    "https://generativelanguage.googleapis.com/v1beta/models/$modelName:generateContent?key=$encodedKey"
+                    "https://generativelanguage.googleapis.com/v1beta/models/$modelName:generateContent"
                 )
                 .addHeader("Content-Type", "application/json")
+                .addHeader("x-goog-api-key", apiKey)
                 .post(body)
                 .build()
 
@@ -83,7 +81,17 @@ class GeminiProvider(
                         text = "",
                         provider = type,
                         success = false,
-                        error = "Gemini HTTP ${response.code}: $responseBody"
+                        error = "Gemini HTTP ${response.code}: " +
+                            responseBody.ifBlank { "respuesta vacía" }
+                    )
+                }
+
+                if (responseBody.isBlank()) {
+                    return@withContext AIResponse(
+                        text = "",
+                        provider = type,
+                        success = false,
+                        error = "Gemini devolvió un cuerpo HTTP vacío."
                     )
                 }
 
@@ -112,8 +120,8 @@ class GeminiProvider(
                 AIResponse(
                     text = answer.toString(),
                     provider = type,
-                    success = answer.isNotEmpty(),
-                    error = if (answer.isEmpty()) {
+                    success = answer.isNotBlank(),
+                    error = if (answer.isBlank()) {
                         "Gemini no devolvió una respuesta."
                     } else null
                 )
